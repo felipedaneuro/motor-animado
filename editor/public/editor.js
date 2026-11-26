@@ -39,7 +39,7 @@ function staleCheck() {
 async function loadProjects() {
   const list = await (await fetch('/api/projetos')).json();
   const sel = $('#projeto'); sel.innerHTML = '';
-  for (const p of list) { const o = document.createElement('option'); o.value = p.id; o.textContent = `${p.title}  (${p.id})${p.stems ? '' : ' · sem faixas'}`; sel.append(o); }
+  for (const p of list) { const o = document.createElement('option'); o.value = p.id; o.textContent = `${p.kind === 'motor' ? '[painel] ' : ''}${p.title}  (${p.id})${p.stems ? '' : ' · sem faixas'}`; sel.append(o); }
   const want = localStorage.getItem('editor.projeto'); if (want && list.some(p => p.id === want)) sel.value = want;
   sel.onchange = () => openProject(sel.value);
   if (sel.value) openProject(sel.value);
@@ -50,8 +50,8 @@ async function openProject(id) {
   S.edit = S.info.edit || {}; delete S.edit.atualizado; S.meta = S.info.stemsMeta;
   S.dur = (S.meta && S.meta.dur) || S.info.dur || 60; S.t = Math.min(S.t, S.dur);
   $('#stageMsg').hidden = false; $('#stageMsg').textContent = 'carregando a prévia…';
-  $('#btnStems').disabled = $('#btnAudio').disabled = $('#btnFull').disabled = !S.info.build;
-  S.def = await readEditable(`/p/${id}/index.html?original=1`, true);
+  setButtons();
+  S.def = S.info.kind === 'lemo' ? await readEditable(`/p/${id}/${S.info.page}?original=1`, true) : null;
   await reloadFrame();
   await loadStems();
   buildMixer(); buildClips(); buildLayers(); buildMoments(); layoutTimeline(); draw();
@@ -67,6 +67,8 @@ function readEditable(src, hidden) {
       const t0 = performance.now();
       const poll = () => {
         const w = f.contentWindow;
+        const hf = w && w.__hf && w.__hf.buildReady && Object.keys(w.__hf.buildReady).length;   // cena HyperFrames (motor-animado)
+        if (hf && !f._hf) { f._hf = true; Promise.all(Object.values(w.__hf.buildReady)).then(() => { w.READY = true; }); }
         if (w && w.READY) { const e = w.EDITABLE ? JSON.parse(JSON.stringify(w.EDITABLE)) : null; if (hidden) f.remove(); resolve(e); }
         else if (performance.now() - t0 > 20000) { if (hidden) f.remove(); resolve(null); }
         else setTimeout(poll, 60);
@@ -78,10 +80,10 @@ function readEditable(src, hidden) {
 }
 async function reloadFrame() {
   const fr = $('#frame');
-  S.cur = await readEditable(`/p/${S.id}/index.html?t=${Date.now()}`, false);
-  const ok = fr.contentWindow && typeof fr.contentWindow.render === 'function';
+  S.cur = await readEditable(`/p/${S.id}/${S.info.page}?t=${Date.now()}`, false);
+  const ok = fr.contentWindow && (typeof fr.contentWindow.render === 'function' || !!fr.contentWindow.__hf);
   $('#stageMsg').hidden = ok;
-  if (!ok) $('#stageMsg').textContent = 'esta página não expõe render(t): a prévia ao vivo não funciona aqui';
+  if (!ok) $('#stageMsg').textContent = 'esta página não expõe render(t) nem a cena HyperFrames: a prévia ao vivo não funciona aqui';
   if (S.cur && S.cur.dur) S.dur = Math.max(S.dur, S.cur.dur);
   $('#vin').src = S.info.vinheta ? `/p/${S.id}/out/vinheta.mp4` : '';
   paint(S.t); drawTimelineSoon();
@@ -116,7 +118,8 @@ const tracks = () => (S.meta ? S.meta.stems : []);
 function trackGain(id) {
   const tr = get(`audio.tracks.${id}`, {}), solo = tracks().some(s => get(`audio.tracks.${s.id}.solo`, false));
   if (tr.mute || (solo && !tr.solo)) return 0;
-  return dbToGain(tr.db || 0);
+  const st = tracks().find(s => s.id === id);
+  return dbToGain(tr.db || 0) * (st && st.base !== undefined ? st.base : 1);   // base: o volume que o mix do projeto já usa
 }
 function applyGains() {
   if (!S.ctx) return;
@@ -159,7 +162,10 @@ function seek(t) { const was = S.playing; stop(); S.t = Math.max(0, Math.min(S.d
 // ---------------------------------------------------------------- preview frame
 function paint(t) {
   const w = $('#frame').contentWindow;
-  try { if (w && w.render) w.render(t); } catch (e) { console.error(e); }
+  try {
+    if (w && w.render) w.render(t);
+    else if (w && w.__hf) { w.__hfThreeTime = t; w.dispatchEvent(new w.CustomEvent('hf-seek', { detail: { time: t } })); }   // cena do motor-animado
+  } catch (e) { console.error(e); }
   // the closing vignette is laid in by the build; here it plays on top of the page, below the top band
   const v = $('#vin'), T = (S.cur && S.cur.T) || {}, vin = T.vin, on = get('layers.vinheta.visible', true);
   if (vin && on && S.info && S.info.vinheta && t >= vin[0] && t < vin[0] + 7) {
@@ -222,7 +228,7 @@ function buildMixer() {
     }
     box.append(el);
   };
-  for (const st of S.meta.stems) strip(st.id, st.label, st.kind === 'efeito' ? `efeito · ${st.events.length}×` : st.kind);
+  for (const st of S.meta.stems) strip(st.id, st.label, st.kind === 'efeito' && st.events.length ? `efeito · ${st.events.length}×` : st.kind);
   strip('master', 'Geral', '', true);
 }
 function toggle(id, k) {
@@ -238,16 +244,18 @@ function buildClips() {
   const defs = (S.def && S.def.voz) || {}, clips = S.meta ? S.meta.clips : [];
   const ids = Object.keys(defs).length ? Object.keys(defs) : clips.map(c => c.id);
   if (!ids.length) { box.innerHTML = '<p class="hint">Sem falas neste projeto.</p>'; return; }
-  box.insertAdjacentHTML('beforeend', '<p class="hint">Volume de cada fala (ouve na hora) e onde ela começa (pede "Atualizar som da prévia").</p>');
+  box.insertAdjacentHTML('beforeend', S.meta && S.meta.fixos ? '<p class="hint">Volume de cada frase (ouve na hora). A voz deste vídeo é uma tomada só, então o início das frases fica como está.</p>' : '<p class="hint">Volume de cada fala (ouve na hora) e onde ela começa (pede "Atualizar som da prévia").</p>');
   for (const id of ids) {
     const row = document.createElement('div'); row.className = 'row';
-    const start = get(`timing.voz.${id}`, defs[id]);
+    const fixo = S.meta && S.meta.fixos, cm = S.meta ? S.meta.clips.find(c => c.id === id) : null;
+    const start = fixo ? cm.t : get(`timing.voz.${id}`, defs[id]);
     if (get(`timing.voz.${id}`) !== undefined || clipDb(id)) row.classList.add('changed');
     const words = (S.meta && S.meta.clips.find(c => c.id === id)) || {};
-    row.innerHTML = `<div><div class="lbl">${id}</div><div class="sub">começa em ${(+start).toFixed(2)} s${words.d ? ` · ${words.d.toFixed(1)} s` : ''}</div></div>`;
+    row.innerHTML = `<div><div class="lbl">${id}${cm && cm.texto ? ` · <span class="sub">${cm.texto.replace(/</g, '&lt;').slice(0, 70)}</span>` : ''}</div><div class="sub">começa em ${(+start).toFixed(2)} s${words.d ? ` · ${words.d.toFixed(1)} s` : ''}</div></div>`;
     const c = document.createElement('div'); c.className = 'ctrl';
     const st = Object.assign(document.createElement('input'), { type: 'number', step: 0.05, value: (+start).toFixed(2), title: 'início (s)' });
     st.onchange = () => { const v = +st.value; ed(`timing.voz.${id}`, Math.abs(v - defs[id]) < 1e-6 ? undefined : v); save(true); buildClips(); draw(); };
+    if (fixo) st.disabled = true, st.title = 'a voz deste vídeo é uma tomada só: o início não muda aqui';
     c.append(Object.assign(document.createElement('span'), { className: 'sub', textContent: 'início' }), st,
       dbControl(clipDb(id), v => { ed(`audio.clips.${id}.db`, v || undefined); if (!v) ed(`audio.clips.${id}`, Object.keys(get(`audio.clips.${id}`, {})).length ? get(`audio.clips.${id}`) : undefined); scheduleClipGains(); save(); }, -20, 12));
     row.append(c); box.append(row);
@@ -357,7 +365,7 @@ function draw() {
         g.fillStyle = muted ? '#3a3f50' : r.kind === 'voz' ? '#BF8E63' : r.kind === 'trilha' ? '#5b74c9' : '#4fb17f';
         const n = pk.length, mid = y + TRACK_H / 2, amp = (TRACK_H - 6) / 2, gain = Math.min(2, trackGain(r.id));
         const x0 = Math.max(0, Math.floor((lanes.scrollLeft - 10) / S.pxs / buf.duration * n)), x1 = Math.min(n, Math.ceil((lanes.scrollLeft + lanes.clientWidth) / S.pxs / buf.duration * n));
-        for (let k = x0; k < x1; k++) { const x = X(k / n * buf.duration), h = Math.max(0.5, pk[k] * amp * Math.min(1, gain)); g.fillRect(x, mid - h, Math.max(1, S.pxs * buf.duration / n), h * 2); }
+        for (let k = x0; k < x1; k++) { const x = X(k / n * buf.duration), h = Math.max(0.5, pk[k] * amp * (gain > 0 ? 1 : 0.3)); g.fillRect(x, mid - h, Math.max(1, S.pxs * buf.duration / n), h * 2); }
       }
       if (r.kind === 'voz' && S.meta) {
         for (const c of S.meta.clips) {
@@ -383,7 +391,7 @@ function setupTimeline() {
   cv.onmousedown = ev => {
     const h = hit(ev); if (!h.row) return seek(h.t);
     const near = (tt) => Math.abs(tt - h.t) * S.pxs < 6;
-    if (h.row.kind === 'voz' && S.meta) {
+    if (h.row.kind === 'voz' && S.meta && !S.meta.fixos) {
       const c = S.meta.clips.find(c => { const s = get(`timing.voz.${c.id}`, c.t); return h.t >= s && h.t <= s + c.d; });
       if (c) { drag = { kind: 'clip', id: c.id, off: h.t - get(`timing.voz.${c.id}`, c.t), def: (S.def && S.def.voz && S.def.voz[c.id]) ?? c.t }; return; }
     }
@@ -417,6 +425,12 @@ function setupTimeline() {
 function zoom(k) { S.pxs = Math.max(4, Math.min(240, S.pxs * k)); draw(); }
 
 // ---------------------------------------------------------------- jobs (build.sh) and versions
+function setButtons(busy = false) {
+  const m = (S.info && S.info.modos) || [], can = S.info && S.info.build;
+  $('#btnStems').hidden = !m.includes('stems'); $('#btnFull').hidden = !m.includes('full');
+  $('#btnStems').disabled = busy || !can || !m.includes('stems'); $('#btnAudio').disabled = busy || !can || !m.includes('audio'); $('#btnFull').disabled = busy || !can || !m.includes('full');
+  $('#btnAudio').title = S.info && S.info.kind === 'motor' ? 'Mixa de novo voz, efeitos e trilha com os volumes daqui, sobre o último render (o mixar.py do motor)' : 'Gera um vídeo novo com a mesma imagem e o som com os volumes atuais';
+}
 let jobTimer = null;
 async function runJob(modo) {
   const label = { stems: 'Atualizar som da prévia', audio: 'Exportar com novo som', full: 'Exportar vídeo completo' }[modo];
@@ -427,7 +441,7 @@ async function runJob(modo) {
   $('#jobTitle').textContent = label; watchJob(j.id);
 }
 function watchJob(jid) {
-  $('#drawer').hidden = false; ['#btnStems', '#btnAudio', '#btnFull'].forEach(b => $(b).disabled = true);
+  $('#drawer').hidden = false; setButtons(true);
   clearInterval(jobTimer);
   jobTimer = setInterval(async () => {
     const j = await (await fetch(`/api/job/${jid}`)).json();
@@ -436,7 +450,7 @@ function watchJob(jid) {
     $('#jobState').textContent = j.estado === 'rodando' ? `rodando · ${secs} s` : j.estado === 'ok' ? `pronto · ${secs} s${j.saida ? ' · ' + j.saida : ''}` : 'erro';
     $('#jobState').className = 'chip ' + (j.estado === 'ok' ? 'ok' : j.estado === 'erro' ? 'err' : '');
     if (j.estado !== 'rodando') {
-      clearInterval(jobTimer); ['#btnStems', '#btnAudio', '#btnFull'].forEach(b => $(b).disabled = false);
+      clearInterval(jobTimer); setButtons(false);
       if (j.estado === 'ok') {
         const info = await (await fetch(`/api/projeto/${S.id}`)).json(); S.info = info; S.meta = info.stemsMeta;
         await loadStems(); buildMixer(); buildClips(); layoutTimeline(); staleCheck();

@@ -65,8 +65,8 @@ http://127.0.0.1:4850. Ali dá para:
 - ligar e desligar camadas visuais;
 - exportar uma versão nova sem apagar as anteriores.
 
-Ele funciona com os filmes no formato do Lemo-Opuscar. Os modelos para preparar um projeto estão em
-`editor/modelo/`, e o passo a passo, em `editor/LEIA-ME.md`.
+Os vídeos feitos aqui no passo a passo já abrem nele, e os filmes no formato do Lemo-Opuscar também; os
+modelos para preparar um filme estão em `editor/modelo/`, e o passo a passo, em `editor/LEIA-ME.md`.
 
 ## O que vem na caixa
 

@@ -33,7 +33,9 @@ Versão de minor (1.2 → 1.3): entra uma ferramenta nova e nada do painel muda.
   ficam em `<projeto>/edit.json`, com histórico em `out/edit-historico/`.
 - Modelos para preparar um projeto: `editor/modelo/stems.py` (faixas e volumes no mix), `ganchos.js` (camadas e
   momentos) e `build.sh` (modos `stems`, `audio` e `full`).
-- Limite conhecido: os projetos do passo a passo do painel (formato do motor-animado) ainda não abrem no editor.
+- Os vídeos do passo a passo do painel (`videos/<id>/cena/`) também abrem, marcados **[painel]**: prévia da cena
+  HyperFrames, faixas de voz, efeitos e trilha (a partir dos volumes da última mixagem) e volume por frase; a
+  exportação refaz só o som com o `mixar.py` do motor sobre o último render (`video-vN-editado-K.mp4`).
 
 ## 1.2.0 — Edição Médica (16 de novembro de 2026)
 
