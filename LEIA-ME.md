@@ -55,6 +55,19 @@ especialidade, vídeos e espaço no disco. Dali dá para **abrir**, **gerar nova
 ideia e as mesmas escolhas; o original fica como está), **duplicar** (copia o trabalho sem os vídeos renderizados) ou
 **excluir** (a pasta vai para `videos/_lixeira`, de onde dá para recuperar).
 
+## Editor de pós-produção
+
+Para refinar um vídeo antes de publicar, dê dois cliques em `abrir-editor.command`. O editor abre em
+http://127.0.0.1:4850. Ali dá para:
+
+- ajustar o volume de cada faixa de som (voz, trilha e cada tipo de efeito, com mudo e solo) e de cada fala;
+- mover falas e momentos da animação na linha do tempo;
+- ligar e desligar camadas visuais;
+- exportar uma versão nova sem apagar as anteriores.
+
+Ele funciona com os filmes no formato do Lemo-Opuscar. Os modelos para preparar um projeto estão em
+`editor/modelo/`, e o passo a passo, em `editor/LEIA-ME.md`.
+
 ## O que vem na caixa
 
 | Pasta | O que é |
@@ -62,6 +75,7 @@ ideia e as mesmas escolhas; o original fica como está), **duplicar** (copia o t
 | `painel/` | o painel: servidor, telas e a ligação com os agentes de IA |
 | `motor-animado/` | o motor que desenha e renderiza os vídeos, com 24 estilos prontos, as peças de exame em pixel e as ferramentas de voz, som e conferência |
 | `videos/` | onde cada projeto que você fizer é guardado |
+| `editor/` | o editor de pós-produção: prévia ao vivo, volume de cada faixa e de cada fala, camadas e momentos (veja `editor/LEIA-ME.md`) |
 
 Para o pacote não pesar centenas de megabytes, os **vídeos de referência** usados no estudo dos estilos não vêm junto:
 a análise escrita deles está em `motor-animado/decupagem/<nome>/decupagem.md`, e o material pesado é baixado neste

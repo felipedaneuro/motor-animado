@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Editor · pós-produção</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/editor.css">
+</head><body>
+<header class="top">
+  <div class="brand">Editor <span>pós-produção</span></div>
+  <select id="projeto" title="Projeto"></select>
+  <span id="salvo" class="chip">—</span>
+  <span id="aviso" class="chip warn" hidden></span>
+  <div class="grow"></div>
+  <button id="btnStems" title="Refaz as faixas de som da prévia (depois de mover falas ou momentos)">Atualizar som da prévia</button>
+  <button id="btnAudio" title="Gera um vídeo novo com a mesma imagem e o som com os volumes atuais">Exportar com novo som</button>
+  <button id="btnFull" class="primary" title="Renderiza imagem e som de novo e gera um vídeo novo">Exportar vídeo completo</button>
+  <button id="btnVersoes">Versões</button>
+</header>
+
+<main class="work">
+  <section class="preview">
+    <div id="stage" class="stage">
+      <iframe id="frame" title="Prévia" tabindex="-1"></iframe>
+      <video id="vin" muted playsinline preload="auto"></video>
+      <div id="stageMsg" class="stageMsg">Escolha um projeto</div>
+    </div>
+    <div class="transport">
+      <button id="btnStart" title="Início (Home)">⏮</button>
+      <button id="btnBack" title="Quadro anterior (←)">◀︎</button>
+      <button id="btnPlay" class="play" title="Tocar / pausar (espaço)">▶︎</button>
+      <button id="btnFwd" title="Próximo quadro (→)">▶︎▏</button>
+      <span id="tc" class="tc">00:00.00 / 00:00.00</span>
+    </div>
+  </section>
+
+  <section class="side">
+    <nav class="tabs">
+      <button data-tab="mix" class="on">Volumes</button>
+      <button data-tab="voz">Falas</button>
+      <button data-tab="camadas">Camadas visuais</button>
+      <button data-tab="momentos">Momentos</button>
+    </nav>
+    <div id="tab-mix" class="tab on"><div id="mixer" class="mixer"></div></div>
+    <div id="tab-voz" class="tab"><div id="clips" class="list"></div></div>
+    <div id="tab-camadas" class="tab"><div id="layers" class="list"></div></div>
+    <div id="tab-momentos" class="tab"><p class="hint">Instantes-chave da animação, em segundos. Mudou um, a prévia redesenha na hora; o som da prévia pede "Atualizar som".</p><div id="moments" class="list"></div></div>
+  </section>
+</main>
+
+<section class="timeline">
+  <div class="tlbar">
+    <span class="hint">Clique para posicionar · arraste as falas e os marcadores · Ctrl + roda = zoom</span>
+    <div class="grow"></div>
+    <button id="zoomOut">−</button><button id="zoomIn">+</button>
+  </div>
+  <div class="tlwrap">
+    <div id="heads" class="heads"></div>
+    <div id="lanes" class="lanes"><canvas id="tl"></canvas></div>
+  </div>
+</section>
+
+<div id="drawer" class="drawer" hidden>
+  <div class="dhead"><b id="jobTitle">Trabalho</b><span id="jobState" class="chip"></span><div class="grow"></div><button id="closeDrawer">fechar</button></div>
+  <pre id="jobLog"></pre>
+</div>
+<div id="modal" class="modal" hidden><div class="mbox"><div class="dhead"><b>Versões exportadas</b><div class="grow"></div><button id="closeModal">fechar</button></div>
+  <div class="vgrid"><ul id="vlist"></ul><video id="vplayer" controls playsinline></video></div></div></div>
+<script src="/static/editor.js"></script>
+</body></html>

@@ -1,10 +1,11 @@
 # Versão
 
-**Motor Animado · Painel 1.2.0** — 16 de novembro de 2026 (Edição Médica).
+**Motor Animado · Painel 1.3.0** — 26 de novembro de 2026 (Editor de pós-produção).
 
 | Parte | Versão |
 |---|---|
 | painel | 1.2.0 (5 passos, público e especialidade, aba Projetos, temas, agentes de IA, ElevenLabs, outros motores) |
+| editor de pós-produção | 1.0.0 (prévia ao vivo, volume por faixa e por fala, camadas, momentos, versões) |
 | motor-animado (a skill) | ver `motor-animado/VERSAO.md` |
 
 ## O que esta versão faz
@@ -18,6 +19,21 @@
 - Vozes: do Mac (teste), Chatterbox (grátis, gerada aqui) e ElevenLabs (paga, com o custo na tela).
 - Outros motores de animação, quando instalados: anidoodle, animação em canvas, Manim e Huashu.
 - Conferência automática de cada vídeo: cortes, quadros pretos, risco de pisca e volume em −14 LUFS.
+
+## 1.3.0 — Editor de pós-produção (26 de novembro de 2026)
+
+Versão de minor (1.2 → 1.3): entra uma ferramenta nova e nada do painel muda.
+
+- **`editor/`**, aberto por `abrir-editor.command` (porta 4850): a prévia ao vivo é a própria página do vídeo
+  (`render(t)`) num quadro, tocando junto com as faixas de som pela Web Audio.
+- Volume de cada faixa (voz, trilha e um fader por tipo de efeito), com mudo, solo, medidor e volume geral; volume e
+  início de cada fala; camadas visuais com escala e posição (as obrigatórias pedem confirmação); momentos da animação
+  editáveis por número ou arrastando na linha do tempo.
+- Exportar só o som (mesma imagem) ou o vídeo completo; cada exportação é uma versão nova `-vN.mp4`, e as escolhas
+  ficam em `<projeto>/edit.json`, com histórico em `out/edit-historico/`.
+- Modelos para preparar um projeto: `editor/modelo/stems.py` (faixas e volumes no mix), `ganchos.js` (camadas e
+  momentos) e `build.sh` (modos `stems`, `audio` e `full`).
+- Limite conhecido: os projetos do passo a passo do painel (formato do motor-animado) ainda não abrem no editor.
 
 ## 1.2.0 — Edição Médica (16 de novembro de 2026)
 
